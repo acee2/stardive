@@ -39,7 +39,7 @@ final class MicCapture {
             }
             let tap = Tap(output: output, sampleRate: format.sampleRate)
             let size: AVAudioFrameCount = if case .native = output { 1024 } else { 2048 }
-            try input.installAudioTap(onBus: 0, bufferSize: size, format: format) { [weak self] buffer, _ in
+            input.installTap(onBus: 0, bufferSize: size, format: format) { [weak self] (buffer: AVAudioPCMBuffer, time: AVAudioTime) in
                 guard let self, let level = tap.receive(buffer) else { return }
                 self.lock.withLock {
                     self.buffers += 1
