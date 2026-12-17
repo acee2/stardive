@@ -1,0 +1,72 @@
+name: Build Stardive IPAs
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-26
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check Xcode
+        run: |
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+
+      - name: Install XcodeGen
+        run: |
+          brew install xcodegen
+
+      # This builds iCTRL.ipa and iCTRLUITests-Runner.ipa.
+      # UNSIGNED=1 prepares them for redistribution and re-signing by SideStore.
+      - name: Build iCTRL runner
+        run: |
+          cd vendor/iCTRL
+          make ipa UNSIGNED=1
+          mkdir -p ../../release
+          cp release/*.ipa ../../release/
+
+      # Build Stardive itself without a personal signing certificate/profile.
+      - name: Build Stardive
+        run: |
+          xcodegen generate --spec project.yml
+          xcodebuild \
+            -project Stardive.xcodeproj \
+            -scheme Stardive \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination "generic/platform=iOS" \
+            -derivedDataPath build/stardive \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            STARDIVE_BUNDLE_PREFIX=com.acee2
+
+          APP="build/stardive/Build/Products/Release-iphoneos/Stardive.app"
+          test -d "$APP"
+          mkdir -p release/Payload
+          cp -R "$APP" release/Payload/
+          (cd release && zip -qr Stardive.ipa Payload)
+          rm -rf release/Payload
+
+      - name: Publish build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: stardive-ipas
+          path: release/*.ipa
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Attach IPAs to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: release/*.ipa
