@@ -24,7 +24,7 @@ jobs:
 
       - name: Install XcodeGen
         run: |
-          brew install xcodegen
+          HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 brew install xcodegen
 
       # This builds iCTRL.ipa and iCTRLUITests-Runner.ipa.
       # UNSIGNED=1 prepares them for redistribution and re-signing by SideStore.
