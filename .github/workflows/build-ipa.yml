@@ -3,6 +3,7 @@ name: Build Stardive IPAs
 on:
   workflow_dispatch:
   push:
+    branches: [build/ios-26-sidestore]
     tags:
       - "v*"
 
