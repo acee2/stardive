@@ -81,19 +81,22 @@ final class MicCapture {
             }
         }
 
-        func receive(_ buffer: AVReadOnlyAudioPCMBuffer) -> Float? {
-            guard buffer.frameLength > 0, case .float(let channel) = buffer.channelData(0) else { return nil }
-            return channel.withUnsafeBufferPointer { samples in
+        func receive(_ buffer: AVAudioPCMBuffer) -> Float? {
+            guard buffer.frameLength > 0, let channels = buffer.floatChannelData else { return nil }
+            let samples = UnsafeBufferPointer(start: channels[0], count: Int(buffer.frameLength))
+            return measure(samples, buffer: buffer)
+        }
+
+        private func measure(_ samples: UnsafeBufferPointer<Float>, buffer: AVAudioPCMBuffer) -> Float? {
                 var sum: Float = 0
                 for sample in samples { sum += sample * sample }
                 switch output {
                 case .pcm16(let send):
                     if let data = converter?.convert(samples) { send(data) }
-                case .native(let send): send(AVAudioPCMBuffer(copying: buffer))
+                case .native(let send): send(buffer)
                 case .meterOnly: break
                 }
                 return min(1, (sum / Float(samples.count)).squareRoot() * 8)
-            }
         }
     }
 }
